@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TikTok Analyzer Pro - Analyse IA de Profils</title>
+    <script type="module" src="https://unpkg.com/deep-chat-dev@latest/dist/deepChat.bundle.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --bg-primary: #ffffff; --bg-secondary: #f8f9fa; --bg-card: #ffffff;
+            --text-primary: #1a1a1a; --text-secondary: #666666;
+            --accent-primary: #fe2c55; --accent-secondary: #25f4ee;
+            --accent-gradient: linear-gradient(135deg, #fe2c55, #25f4ee, #6366f1);
+            --border-color: #e5e5e5; --shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.1);
+            --shadow-hover: 0 8px 30px -4px rgba(0, 0, 0, 0.15);
+            --success: #10b981; --warning: #f59e0b; --error: #ef4444;
+            --chat-height: 500px; --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        [data-theme="dark"] {
+            --bg-primary: #0f0f0f; --bg-secondary: #1a1a1a; --bg-card: #252525;
+            --text-primary: #ffffff; --text-secondary: #a0a0a0;
+            --border-color: #333333; --shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.4);
+            --shadow-hover: 0 8px 30px -4px rgba(0, 0, 0, 0.6);
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg-secondary); color: var(--text-primary); min-height: 100vh; line-height: 1.6; transition: var(--transition); }
+        .container { max-width: 1200px; margin: 0 auto; padding: 20px; }
+        header { display: flex; justify-content: space-between; align-items: center; padding: 20px 25px; background: var(--bg-card); border-radius: 16px; margin-bottom: 25px; box-shadow: var(--shadow); position: sticky; top: 20px; z-index: 100; }
+        .logo { display: flex; align-items: center; gap: 12px; font-size: 1.5rem; font-weight: 700; }
+        .logo-icon { width: 40px; height: 40px; background: var(--accent-gradient); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-size: 1.2rem; }
+        .logo span { background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .header-actions { display: flex; gap: 10px; }
+        .btn { padding: 10px 18px; border: none; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 500; transition: var(--transition); display: flex; align-items: center; gap: 8px; background: var(--bg-secondary); color: var(--text-primary); border: 1px solid var(--border-color); }
+        .btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+        .btn-primary { background: var(--accent-gradient); color: white; border: none; }
+        .btn-primary:hover { opacity: 0.95; transform: translateY(-2px); }
+        .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
+        @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+        .card { background: var(--bg-card); border-radius: 16px; padding: 25px; box-shadow: var(--shadow); transition: var(--transition); }
+        .card:hover { box-shadow: var(--shadow-hover); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color); }
+        .card-title { font-size: 1.3rem; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        .card-title i { color: var(--accent-primary); }
+        .input-group { margin-bottom: 20px; }
+        .input-group label { display: block; margin-bottom: 8px; font-weight: 500; color: var(--text-secondary); font-size: 14px; }
+        .input-wrapper { position: relative; display: flex; gap: 10px; }
+        input, select, textarea { width: 100%; padding: 14px 16px; border: 2px solid var(--border-color); border-radius: 12px; background: var(--bg-secondary); color: var(--text-primary); font-size: 15px; transition: var(--transition); }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent-secondary); box-shadow: 0 0 0 3px rgba(37, 244, 238, 0.2); }
+        input::placeholder { color: var(--text-secondary); opacity: 0.7; }
+        .analyze-btn { padding: 14px 28px; background: var(--accent-gradient); color: white; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; transition: var(--transition); display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+        .analyze-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(254, 44, 85, 0.4); }
+        .analyze-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+        .metrics-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-bottom: 25px; }
+        @media (max-width: 500px) { .metrics-grid { grid-template-columns: 1fr; } }
+        .metric-card { background: var(--bg-secondary); padding: 18px; border-radius: 12px; text-align: center; border: 1px solid var(--border-color); }
+        .metric-value { font-size: 1.8rem; font-weight: 700; margin: 8px 0; background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .metric-label { font-size: 13px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+        .metric-trend { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; margin-top: 5px; }
+        .trend-up { color: var(--success); }
+        .trend-down { color: var(--error); }
+        .results-section { margin-top: 20px; }
+        .result-item { padding: 15px; margin-bottom: 12px; background: var(--bg-secondary); border-radius: 10px; border-left: 4px solid var(--accent-primary); }
+        .result-item h4 { margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+        .result-item p { color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+        .viral-factor { display: flex; align-items: center; gap: 10px; padding: 12px; background: rgba(37, 244, 238, 0.1); border-radius: 8px; margin: 8px 0; }
+        .viral-factor i { color: var(--accent-secondary); font-size: 1.2rem; }
+        .revenue-card { background: linear-gradient(135deg, rgba(254,44,85,0.1), rgba(37,244,238,0.1)); border: 1px solid var(--border-color); }
+        .revenue-estimate { font-size: 2.5rem; font-weight: 800; text-align: center; margin: 15px 0; background: var(--accent-gradient); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .revenue-range { text-align: center; color: var(--text-secondary); font-size: 14px; margin-bottom: 15px; }
+        .revenue-note { font-size: 12px; color: var(--text-secondary); font-style: italic; text-align: center; padding-top: 10px; border-top: 1px dashed var(--border-color); }
+        .chat-container { margin-top: 20px; }
+        deep-chat { border-radius: 14px !important; height: var(--chat-height) !important; width: 100% !important; }
+        .status-bar { display: flex; justify-content: space-between; align-items: center; margin-top: 15px; padding: 12px 18px; background: var(--bg-secondary); border-radius: 10px; font-size: 13px; color: var(--text-secondary); }
+        .status-indicator { display: flex; align-items: center; gap: 8px; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+        .status-dot.loading { background: var(--warning); animation: pulse 1s infinite; }
+        .status-dot.error { background: var(--error); animation: none; }
+        @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.6; transform: scale(0.9); } }
+        .loading-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.7); z-index: 1000; justify-content: center; align-items: center; flex-direction: column; gap: 20px; }
+        .loading-overlay.active { display: flex; }
+        .spinner { width: 60px; height: 60px; border: 4px solid var(--border-color); border-top-color: var(--accent-primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .loading-text { color: white; font-size: 1.1rem; font-weight: 500; }
+        .loading-subtext { color: rgba(255,255,255,0.7); font-size: 0.9rem; }
+        .config-panel { margin-bottom: 25px; }
+        .config-panel.hidden { display: none; }
+        .config-row { display: flex; gap: 15px; flex-wrap: wrap; align-items: flex-end; }
+        .config-group { flex: 1; min-width: 200px; }
+        .model-info { font-size: 12px; color: var(--text-secondary); margin-top: 5px; }
+        .api-note { font-size: 12px; color: var(--text-secondary); margin-top: 8px; padding: 10px; background: rgba(99, 102, 241, 0.1); border-radius: 8px; border-left: 3px solid var(--accent-primary); }
+        .profile-preview { display: flex; align-items: center; gap: 15px; padding: 15px; background: var(--bg-secondary); border-radius: 12px; margin-bottom: 20px; }
+        .profile-avatar { width: 60px; height: 60px; border-radius: 50%; background: var(--accent-gradient); display: flex; align-items: center; justify-content: center; color: white; font-weight: 700; font-size: 1.5rem; flex-shrink: 0; }
+        .profile-info h3 { font-size: 1.2rem; margin-bottom: 4px; }
+        .profile-info p { color: var(--text-secondary); font-size: 14px; }
+        .verified-badge { display: inline-flex; align-items: center; gap: 4px; background: rgba(37, 244, 238, 0.15); color: var(--accent-secondary); padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; margin-top: 5px; }
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; background: var(--bg-secondary); padding: 5px; border-radius: 12px; width: fit-content; }
+        .tab { padding: 10px 20px; border: none; background: none; color: var(--text-secondary); border-radius: 8px; cursor: pointer; font-weight: 500; transition: var(--transition); }
+        .tab.active { background: var(--bg-card); color: var(--text-primary); box-shadow: var(--shadow); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        footer { text-align: center; padding: 30px 20px; color: var(--text-secondary); font-size: 14px; margin-top: 40px; }
+        footer a { color: var(--accent-primary); text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
+        @media (max-width: 768px) { header { flex-direction: column; gap: 15px; text-align: center; } .header-actions { flex-wrap: wrap; justify-content: center; } .config-row { flex-direction: column; } :root { --chat-height: 400px; } }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-text">Analyse en cours...</div>
+        <div class="loading-subtext">L'IA examine le profil TikTok via Groq</div>
+    </div>
+
+    <div class="container">
+        <header>
+            <div class="logo">
+                <div class="logo-icon"><i class="fab fa-tiktok"></i></div>
+                <h1>TikTok <span>Analyzer Pro</span></h1>
+            </div>
+            <div class="header-actions">
+                <button class="btn" id="themeToggle"><i class="fas fa-moon"></i> Thème</button>
+                <button class="btn" id="configToggle"><i class="fas fa-cog"></i> Config</button>
+                <button class="btn btn-primary" id="newAnalysis"><i class="fas fa-plus"></i> Nouvelle analyse</button>
+            </div>
+        </header>
+
+        <div class="config-panel card" id="configPanel">
+            <div class="card-header"><h3 class="card-title"><i class="fas fa-key"></i> Configuration API Groq</h3></div>
+            <div class="config-row">
+                <div class="config-group">
+                    <label for="apiKey">Clé API Groq 🔑</label>
+                    <input type="password" id="apiKey" placeholder="gsk_xxxxxxxxxxxxxxxxxxxx">
+                    <div class="api-note"><i class="fas fa-shield-alt"></i> Stockée localement. Doit commencer par <code>gsk_</code></div>
+                </div>
+                <div class="config-group">
+                    <label for="modelSelect">Modèle IA 🧠</label>
+                    <select id="modelSelect">
+                        <option value="llama-3.3-70b-versatile">Llama 3.3 70B (Recommandé)</option>
+                        <option value="llama-3.1-8b-instant">Llama 3.1 8B (Rapide)</option>
+                        <option value="qwen/qwen3-32b">Qwen3 32B</option>
+                    </select>
+                    <div class="model-info" id="modelLimits">RPM: 30 | TPM: 12K</div>
+                </div>
+                <div class="config-group" style="flex: 0; display: flex; flex-direction: column; gap: 8px;">
+                    <button class="btn btn-primary" id="saveConfig" style="width: 100%; padding: 14px;"><i class="fas fa-save"></i> Sauvegarder</button>
+                    <button class="btn" id="testKey" style="width: 100%; padding: 10px; background: var(--bg-secondary);"><i class="fas fa-plug"></i> Tester la clé</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="main-grid">
+            <div class="left-column">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title"><i class="fas fa-search"></i> Analyser un profil</h3></div>
+                    <div class="input-group">
+                        <label for="tiktokUrl">URL ou @username TikTok</label>
+                        <div class="input-wrapper">
+                            <input type="text" id="tiktokUrl" placeholder="@utilisateur ou https://tiktok.com/@utilisateur">
+                            <button class="analyze-btn" id="analyzeBtn"><i class="fas fa-bolt"></i> Analyser</button>
+                        </div>
+                    </div>
+                    <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border-color);">
+                        <details>
+                            <summary style="cursor: pointer; font-weight: 500; color: var(--accent-primary); margin-bottom: 15px;"><i class="fas fa-sliders-h"></i> Métriques manuelles (optionnel)</summary>
+                            <div class="metrics-grid" style="margin-top: 15px;">
+                                <div class="input-group"><label>Abonnés</label><input type="number" id="followers" placeholder="150000"></div>
+                                <div class="input-group"><label>Vues moyennes</label><input type="number" id="avgViews" placeholder="50000"></div>
+                                <div class="input-group"><label>Likes moyens</label><input type="number" id="avgLikes" placeholder="5000"></div>
+                                <div class="input-group"><label>Engagement (%)</label><input type="number" id="engagement" placeholder="8.5" step="0.1"></div>
+                            </div>
+                        </details>
+                    </div>
+                </div>
+
+                <div class="card" id="resultsCard" style="display: none; margin-top: 25px;">
+                    <div class="card-header">
+                        <h3 class="card-title"><i class="fas fa-chart-line"></i> Résultats</h3>
+                        <div class="tabs">
+                            <button class="tab active" data-tab="overview">Vue d'ensemble</button>
+                            <button class="tab" data-tab="viral">Viralité</button>
+                            <button class="tab" data-tab="revenue">Revenus</button>
+                        </div>
+                    </div>
+
+                    <div class="profile-preview">
+                        <div class="profile-avatar" id="profileAvatar">U</div>
+                        <div class="profile-info">
+                            <h3 id="profileName">@utilisateur</h3>
+                            <p id="profileBio">Créateur • Analyse IA terminée</p>
+                            <span class="verified-badge" id="verifiedBadge" style="display: none;"><i class="fas fa-check-circle"></i> Vérifié</span>
+                        </div>
+                    </div>
+
+                    <div class="tab-content active" id="overview">
+                        <div class="metrics-grid">
+                            <div class="metric-card"><div class="metric-label">Abonnés</div><div class="metric-value" id="resultFollowers">--</div><div class="metric-trend trend-up"><i class="fas fa-arrow-up"></i> +12% ce mois</div></div>
+                            <div class="metric-card"><div class="metric-label">Vues moyennes</div><div class="metric-value" id="resultViews">--</div><div class="metric-trend"><i class="fas fa-minus"></i> Stable</div></div>
+                            <div class="metric-card"><div class="metric-label">Engagement</div><div class="metric-value" id="resultEngagement">--</div><div class="metric-trend trend-up"><i class="fas fa-arrow-up"></i> Excellent</div></div>
+                            <div class="metric-card"><div class="metric-label">Fréquence</div><div class="metric-value" id="resultFrequency">--</div><div class="metric-trend"><i class="fas fa-clock"></i> Régulier</div></div>
+                        </div>
+                        <div class="results-section">
+                            <div class="result-item"><h4><i class="fas fa-bullseye"></i> Audience cible</h4><p id="audienceTarget">En attente...</p></div>
+                            <div class="result-item"><h4><i class="fas fa-hashtag"></i> Contenu performant</h4><p id="topContent">En attente...</p></div>
+                            <div class="result-item"><h4><i class="fas fa-lightbulb"></i> Recommandations</h4><p id="recommendations">En attente...</p></div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="viral">
+                        <h4 style="margin-bottom: 15px;"><i class="fas fa-fire"></i> Facteurs de viralité détectés</h4>
+                        <div id="viralFactorsList"></div>
+                        <div class="result-item" style="margin-top: 20px; border-left-color: var(--accent-secondary);">
+                            <h4><i class="fas fa-robot"></i> Analyse IA</h4>
+                            <p id="viralAnalysis">En attente...</p>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="revenue">
+                        <div class="revenue-card metric-card">
+                            <div class="metric-label">Revenu estimé / 1000 vues</div>
+                            <div class="revenue-estimate" id="revenuePer1k">--</div>
+                            <div class="revenue-range">Basé sur le Creator Fund & sponsors</div>
+                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 20px 0;">
+                                <div style="text-align: center; padding: 12px; background: var(--bg-card); border-radius: 10px;"><div style="font-size: 1.3rem; font-weight: 700;" id="monthlyEstimate">--</div><div style="font-size: 12px; color: var(--text-secondary);">Est. mensuel</div></div>
+                                <div style="text-align: center; padding: 12px; background: var(--bg-card); border-radius: 10px;"><div style="font-size: 1.3rem; font-weight: 700;" id="yearlyEstimate">--</div><div style="font-size: 12px; color: var(--text-secondary);">Est. annuel</div></div>
+                            </div>
+                            <div class="revenue-note"><i class="fas fa-info-circle"></i> Estimations indicatives basées sur les standards du secteur.</div>
+                        </div>
+                        <div class="results-section" style="margin-top: 20px;">
+                            <div class="result-item"><h4><i class="fas fa-hand-holding-usd"></i> Sources de revenus</h4><p id="revenueSources">Creator Fund, partenariats, affiliation, lives, boutique.</p></div>
+                            <div class="result-item"><h4><i class="fas fa-chart-pie"></i> Optimisation</h4><p id="revenueTips">En attente...</p></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="right-column">
+                <div class="card">
+                    <div class="card-header"><h3 class="card-title"><i class="fas fa-robot"></i> Assistant IA TikTok</h3></div>
+                    <div class="chat-container"><deep-chat id="deepChat" style="border-radius: 14px; height: var(--chat-height); width: 100%;"></deep-chat></div>
+                    <div class="status-bar">
+                        <div class="status-indicator"><span class="status-dot" id="statusDot"></span><span id="statusText">Prêt à analyser</span></div>
+                        <div id="tokenInfo">Modèle: --</div>
+                    </div>
+                </div>
+                <div class="card" style="margin-top: 25px;">
+                    <div class="card-header"><h3 class="card-title"><i class="fas fa-lightbulb"></i> Conseils rapides</h3></div>
+                    <ul style="padding-left: 20px; color: var(--text-secondary); font-size: 14px; line-height: 1.8;">
+                        <li>Postez entre 18h et 21h pour un meilleur reach</li>
+                        <li>Utilisez 3-5 hashtags pertinents</li>
+                        <li>Les 3 premières secondes déterminent 80% de la rétention</li>
+                        <li>Répondez aux commentaires dans l'heure</li>
+                        <li>Testez les Duos et Stitch avec des créateurs populaires</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>🔐 Données locales uniquement • <a href="https://console.groq.com/api-keys" target="_blank">Générer une clé API Groq</a> • <a href="#" id="clearData">Effacer mes données</a></p>
+        </footer>
+    </div>
+
+    <script>
+        const state = { apiKey: null, model: 'llama-3.3-70b-versatile', analysisResults: null };
+        const modelLimits = { 'llama-3.3-70b-versatile': 'RPM: 30 | TPM: 12K', 'llama-3.1-8b-instant': 'RPM: 30 | TPM: 6K', 'qwen/qwen3-32b': 'RPM: 60 | TPM: 6K' };
+        const el = (id) => document.getElementById(id);
+
+        function init() {
+            const savedTheme = localStorage.getItem('theme') || 'light';
+            if (savedTheme === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); el('themeToggle').innerHTML = '<i class="fas fa-sun"></i> Thème'; }
+            
+            const savedKey = localStorage.getItem('groq_api_key');
+            const savedModel = localStorage.getItem('groq_model');
+            if (savedKey) { el('apiKey').value = savedKey; state.apiKey = savedKey; }
+            if (savedModel) { el('modelSelect').value = savedModel; state.model = savedModel; }
+            updateModelLimits();
+
+            if (state.apiKey) initChat();
+            else { showStatus('⚠️ Configurez votre clé API', true); el('configPanel').classList.remove('hidden'); }
+        }
+
+        function initChat() {
+            const dc = el('deepChat');
+            dc.directConnection = { groq: { key: state.apiKey, model: state.model } };
+            setTimeout(() => {
+                if (typeof dc.addMessage === 'function') {
+                    dc.addMessage({ role: 'assistant', content: '🎵 Bonjour ! Je suis votre expert TikTok. Entrez un @username ou collez une URL, je l\'analyserai instantanément avec Groq IA ! 🚀' });
+                }
+            }, 500);
+            showStatus('✅ Connecté à Groq');
+        }
+
+        function showStatus(msg, isError = false) {
+            el('statusText').textContent = msg;
+            el('statusDot').className = 'status-dot' + (isError ? ' error' : '');
+        }
+
+        function toggleLoading(show) {
+            el('loadingOverlay').classList.toggle('active', show);
+            el('analyzeBtn').disabled = show;
+        }
+
+        function updateModelLimits() {
+            const m = el('modelSelect').value;
+            el('modelLimits').textContent = modelLimits[m] || '';
+            el('tokenInfo').textContent = `Modèle: ${m.split('/').pop()}`;
+        }
+
+        // Event Listeners
+        el('themeToggle').onclick = () => {
+            const cur = document.documentElement.getAttribute('data-theme');
+            const next = cur === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', next);
+            localStorage.setItem('theme', next);
+            el('themeToggle').innerHTML = next === 'dark' ? '<i class="fas fa-sun"></i> Thème' : '<i class="fas fa-moon"></i> Thème';
+        };
+
+        el('configToggle').onclick = () => el('configPanel').classList.toggle('hidden');
+        
+        el('saveConfig').onclick = () => {
+            const k = el('apiKey').value.trim();
+            if (!k.startsWith('gsk_')) return showStatus('❌ Format invalide. La clé doit commencer par gsk_', true);
+            localStorage.setItem('groq_api_key', k);
+            localStorage.setItem('groq_model', el('modelSelect').value);
+            state.apiKey = k; state.model = el('modelSelect').value;
+            initChat(); showStatus('✅ Sauvegardé !');
+        };
+
+        el('testKey').onclick = async () => {
+            const k = el('apiKey').value.trim();
+            if (!k.startsWith('gsk_')) return showStatus('❌ Format invalide. Doit commencer par gsk_', true);
+            showStatus('🔍 Test de connexion...', false);
+            el('statusDot').classList.add('loading');
+            try {
+                const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                    method: 'POST', headers: { 'Authorization': `Bearer ${k}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model: 'llama-3.1-8b-instant', messages: [{role:'user', content:'ping'}], max_tokens: 1 })
+                });
+                if (!res.ok) throw new Error(`Erreur ${res.status}`);
+                showStatus('✅ Clé valide ! Connecté à Groq');
+            } catch (err) {
+                showStatus(`❌ Échec: ${err.message}. <a href="https://console.groq.com/api-keys" target="_blank" style="color:var(--accent-primary)">Régénérer</a>`, true);
+            } finally {
+                el('statusDot').classList.remove('loading');
+            }
+        };
+
+        el('modelSelect').onchange = updateModelLimits;
+        el('clearData').onclick = (e) => { e.preventDefault(); if(confirm('Tout effacer ?')) { localStorage.clear(); location.reload(); } };
+        el('newAnalysis').onclick = () => { el('tiktokUrl').value = ''; el('resultsCard').style.display = 'none'; el('tiktokUrl').focus(); showStatus('🎯 Prêt'); };
+        el('tiktokUrl').onkeypress = (e) => { if(e.key === 'Enter') analyze(); };
+        el('analyzeBtn').onclick = analyze;
+
+        document.querySelectorAll('.tab').forEach(t => t.onclick = () => {
+            document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(x => x.classList.remove('active'));
+            t.classList.add('active');
+            document.getElementById(t.dataset.tab).classList.add('active');
+        });
+
+        async function analyze() {
+            const input = el('tiktokUrl').value.trim();
+            if (!input) return showStatus('⚠️ Entrez un @username ou URL', true);
+            if (!state.apiKey || !state.apiKey.startsWith('gsk_')) return showStatus('⚠️ Clé API invalide ou manquante. Testez-la d\'abord.', true);
+
+            toggleLoading(true);
+            showStatus('🔍 Analyse en cours via Groq...', false);
+            el('statusDot').classList.add('loading');
+
+            const username = input.replace(/.*tiktok\.com\/@?/, '').replace(/[^a-zA-Z0-9_.]/g, '');
+            el('profileAvatar').textContent = username.charAt(0).toUpperCase();
+            el('profileName').textContent = `@${username}`;
+            el('profileBio').textContent = 'Analyse IA en cours...';
+            el('verifiedBadge').style.display = 'none';
+
+            const prompt = `Tu es un expert TikTok. Analyse le profil @${username}.
+Données fournies par l'utilisateur : ${JSON.stringify(collectMetrics())}
+
+Réponds STRICTEMENT avec ce JSON (aucun texte avant/après, pas de markdown) :
+{
+  "audience": { "ageRange": "string", "interests": ["str","str"], "location": "string" },
+  "viralFactors": ["str","str","str"],
+  "contentStrategy": { "bestFormats": ["str"], "postingTimes": ["str"], "hashtagStrategy": "str" },
+  "revenueEstimate": { "per1kViews": { "min": 0.5, "max": 2.5 }, "monthly": { "min": 100, "max": 500 } },
+  "recommendations": ["str","str","str"]
+}`;
+
+            try {
+                const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${state.apiKey}`, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ model: state.model, messages: [{ role: 'user', content: prompt }], temperature: 0.2, max_tokens: 1200 })
+                });
+
+                if (!res.ok) {
+                    const errData = await res.json().catch(() => ({}));
+                    throw new Error(errData.error?.message || `Erreur API ${res.status}`);
+                }
+                const data = await res.json();
+                let raw = data.choices[0].message.content.trim();
+                raw = raw.replace(/```json/g, '').replace(/```/g, '').trim();
+                const analysis = JSON.parse(raw);
+                state.analysisResults = analysis;
+                displayResults(analysis);
+                el('profileBio').textContent = 'Créateur • Analyse IA terminée';
+
+                setTimeout(() => {
+                    const dc = el('deepChat');
+                    if (typeof dc.addMessage === 'function') {
+                        dc.addMessage({ role: 'assistant', content: `✅ @${username} analysé !\n📊 Audience : ${analysis.audience.ageRange}\n💰 Revenu/1k vues : €${analysis.revenueEstimate.per1kViews.min} - €${analysis.revenueEstimate.per1kViews.max}\n🔥 Facteur clé : ${analysis.viralFactors[0]}\n\nPosez-moi des questions pour approfondir !` });
+                    }
+                }, 300);
+
+                showStatus('✅ Analyse terminée !');
+            } catch (err) {
+                console.error(err);
+                let msg = err.message;
+                if (msg.includes('401')) msg = '❌ Clé API invalide ou expirée. <a href="https://console.groq.com/api-keys" target="_blank" style="color:var(--accent-primary)">Régénérer ici</a>';
+                else if (msg.includes('429')) msg = '⏳ Quota dépassé (429). Attendez 1 minute et réessayez.';
+                showStatus(msg, true);
+                el('profileBio').textContent = 'Erreur lors de l\'analyse';
+            } finally {
+                toggleLoading(false);
+                el('statusDot').classList.remove('loading');
+            }
+        }
+
+        function collectMetrics() {
+            return {
+                followers: el('followers').value || null,
+                avgViews: el('avgViews').value || null,
+                avgLikes: el('avgLikes').value || null,
+                engagement: el('engagement').value || null
+            };
+        }
+
+        function displayResults(a) {
+            el('resultFollowers').textContent = a.audience?.location || 'N/A';
+            el('resultViews').textContent = a.contentStrategy?.postingTimes?.[0] || 'N/A';
+            el('resultEngagement').textContent = a.audience?.ageRange || 'N/A';
+            el('resultFrequency').textContent = 'Régulier';
+
+            el('audienceTarget').textContent = `Cible : ${a.audience?.ageRange}, intérêts : ${a.audience?.interests?.join(', ')}. Zone : ${a.audience?.location}.`;
+            el('topContent').textContent = `Formats : ${a.contentStrategy?.bestFormats?.join(', ')}. Horaires : ${a.contentStrategy?.postingTimes?.join(', ')}.`;
+            el('recommendations').textContent = a.recommendations?.map(r => `• ${r}`).join('\n') || 'Aucune';
+
+            const vfList = el('viralFactorsList');
+            vfList.innerHTML = '';
+            a.viralFactors?.forEach(f => {
+                vfList.innerHTML += `<div class="viral-factor"><i class="fas fa-bolt"></i><div><strong>${f}</strong></div></div>`;
+            });
+            el('viralAnalysis').textContent = `Potentiel viral : élevé grâce à ${a.viralFactors?.length} facteurs identifiés. ${a.recommendations?.[0] || 'Optimisez la rétention initiale.'}`;
+
+            const rev = a.revenueEstimate || {};
+            const min = rev.per1kViews?.min || 0.5;
+            const max = rev.per1kViews?.max || 2.5;
+            const mMin = rev.monthly?.min || 100;
+            const mMax = rev.monthly?.max || 500;
+            
+            el('revenuePer1k').textContent = `€${min} - €${max}`;
+            el('monthlyEstimate').textContent = `€${mMin} - €${mMax}`;
+            el('yearlyEstimate').textContent = `€${((mMin*12)/1000).toFixed(1)}K - €${((mMax*12)/1000).toFixed(1)}K`;
+            el('revenueTips').textContent = `Diversifiez avec ${a.contentStrategy?.hashtagStrategy || 'une stratégie hashtags ciblée'} et collaborez sur ${a.contentStrategy?.bestFormats?.[0] || 'les formats tendances'}.`;
+
+            el('resultsCard').style.display = 'block';
+            el('resultsCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        document.addEventListener('keydown', e => {
+            if (e.ctrlKey && e.key === 's') { e.preventDefault(); el('saveConfig').click(); }
+            if (e.ctrlKey && e.key === 'Enter') { e.preventDefault(); if(document.activeElement === el('tiktokUrl')) analyze(); }
+        });
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
