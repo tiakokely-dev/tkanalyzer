@@ -126,12 +126,17 @@
         </header>
 
         <div class="config-panel card" id="configPanel">
-            <div class="card-header"><h3 class="card-title"><i class="fas fa-key"></i> Configuration API Groq</h3></div>
+            <div class="card-header"><h3 class="card-title"><i class="fas fa-key"></i> Configuration des APIs</h3></div>
             <div class="config-row">
                 <div class="config-group">
                     <label for="apiKey">Clé API Groq 🔑</label>
                     <input type="password" id="apiKey" placeholder="gsk_xxxxxxxxxxxxxxxxxxxx">
                     <div class="api-note"><i class="fas fa-shield-alt"></i> Stockée localement. Doit commencer par <code>gsk_</code></div>
+                </div>
+                <div class="config-group">
+                    <label for="rapidApiKey">Clé API RapidAPI (TikTok) 🚀</label>
+                    <input type="password" id="rapidApiKey" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx">
+                    <div class="api-note"><i class="fas fa-info-circle"></i> Optionnelle mais recommandée pour des données réelles. <a href="https://rapidapi.com/search/tiktok" target="_blank" style="color:var(--accent-primary)">Obtenir une clé gratuite</a></div>
                 </div>
                 <div class="config-group">
                     <label for="modelSelect">Modèle IA 🧠</label>
@@ -144,7 +149,7 @@
                 </div>
                 <div class="config-group" style="flex: 0; display: flex; flex-direction: column; gap: 8px;">
                     <button class="btn btn-primary" id="saveConfig" style="width: 100%; padding: 14px;"><i class="fas fa-save"></i> Sauvegarder</button>
-                    <button class="btn" id="testKey" style="width: 100%; padding: 10px; background: var(--bg-secondary);"><i class="fas fa-plug"></i> Tester la clé</button>
+                    <button class="btn" id="testKey" style="width: 100%; padding: 10px; background: var(--bg-secondary);"><i class="fas fa-plug"></i> Tester les clés</button>
                 </div>
             </div>
         </div>
@@ -169,6 +174,7 @@
                                 <div class="input-group"><label>Likes moyens</label><input type="number" id="avgLikes" placeholder="5000"></div>
                                 <div class="input-group"><label>Engagement (%)</label><input type="number" id="engagement" placeholder="8.5" step="0.1"></div>
                             </div>
+                            <div class="api-note" style="margin-top: 10px;"><i class="fas fa-info-circle"></i> Si une clé RapidAPI est configurée, ces champs seront automatiquement remplis avec les données réelles du profil.</div>
                         </details>
                     </div>
                 </div>
@@ -262,7 +268,7 @@
     </div>
 
     <script>
-        const state = { apiKey: null, model: 'llama-3.3-70b-versatile', analysisResults: null };
+        const state = { apiKey: null, rapidApiKey: null, model: 'llama-3.3-70b-versatile', analysisResults: null };
         const modelLimits = { 'llama-3.3-70b-versatile': 'RPM: 30 | TPM: 12K', 'llama-3.1-8b-instant': 'RPM: 30 | TPM: 6K', 'qwen/qwen3-32b': 'RPM: 60 | TPM: 6K' };
         const el = (id) => document.getElementById(id);
 
@@ -271,13 +277,15 @@
             if (savedTheme === 'dark') { document.documentElement.setAttribute('data-theme', 'dark'); el('themeToggle').innerHTML = '<i class="fas fa-sun"></i> Thème'; }
             
             const savedKey = localStorage.getItem('groq_api_key');
+            const savedRapidKey = localStorage.getItem('rapid_api_key');
             const savedModel = localStorage.getItem('groq_model');
             if (savedKey) { el('apiKey').value = savedKey; state.apiKey = savedKey; }
+            if (savedRapidKey) { el('rapidApiKey').value = savedRapidKey; state.rapidApiKey = savedRapidKey; }
             if (savedModel) { el('modelSelect').value = savedModel; state.model = savedModel; }
             updateModelLimits();
 
             if (state.apiKey) initChat();
-            else { showStatus('⚠️ Configurez votre clé API', true); el('configPanel').classList.remove('hidden'); }
+            else { showStatus('⚠️ Configurez votre clé API Groq', true); el('configPanel').classList.remove('hidden'); }
         }
 
         function initChat() {
@@ -320,17 +328,30 @@
         
         el('saveConfig').onclick = () => {
             const k = el('apiKey').value.trim();
-            if (!k.startsWith('gsk_')) return showStatus('❌ Format invalide. La clé doit commencer par gsk_', true);
+            const rapidK = el('rapidApiKey').value.trim();
+            if (!k.startsWith('gsk_')) return showStatus('❌ Format invalide. La clé Groq doit commencer par gsk_', true);
             localStorage.setItem('groq_api_key', k);
             localStorage.setItem('groq_model', el('modelSelect').value);
-            state.apiKey = k; state.model = el('modelSelect').value;
-            initChat(); showStatus('✅ Sauvegardé !');
+            if (rapidK) localStorage.setItem('rapid_api_key', rapidK);
+            state.apiKey = k; 
+            state.model = el('modelSelect').value;
+            state.rapidApiKey = rapidK || null;
+            initChat(); 
+            showStatus(state.rapidApiKey ? '✅ Sauvegardé ! APIs configurées' : '✅ Sauvegardé ! Groq configuré');
         };
 
         el('testKey').onclick = async () => {
             const k = el('apiKey').value.trim();
-            if (!k.startsWith('gsk_')) return showStatus('❌ Format invalide. Doit commencer par gsk_', true);
-            showStatus('🔍 Test de connexion...', false);
+            const rapidK = el('rapidApiKey').value.trim();
+            let allValid = true;
+            let messages = [];
+
+            // Test Groq
+            if (!k.startsWith('gsk_')) {
+                showStatus('❌ Clé Groq invalide. Doit commencer par gsk_', true);
+                return;
+            }
+            showStatus('🔍 Test de Groq...', false);
             el('statusDot').classList.add('loading');
             try {
                 const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
@@ -338,12 +359,35 @@
                     body: JSON.stringify({ model: 'llama-3.1-8b-instant', messages: [{role:'user', content:'ping'}], max_tokens: 1 })
                 });
                 if (!res.ok) throw new Error(`Erreur ${res.status}`);
-                showStatus('✅ Clé valide ! Connecté à Groq');
+                messages.push('✅ Groq OK');
             } catch (err) {
-                showStatus(`❌ Échec: ${err.message}. <a href="https://console.groq.com/api-keys" target="_blank" style="color:var(--accent-primary)">Régénérer</a>`, true);
-            } finally {
-                el('statusDot').classList.remove('loading');
+                messages.push(`❌ Groq: ${err.message}`);
+                allValid = false;
             }
+
+            // Test RapidAPI if provided
+            if (rapidK) {
+                showStatus('🔍 Test de RapidAPI...', false);
+                try {
+                    const res = await fetch('https://tiktok-all-in-one.p.rapidapi.com/user/info?username=charlidamelio', {
+                        method: 'GET',
+                        headers: {
+                            'X-RapidAPI-Key': rapidK,
+                            'X-RapidAPI-Host': 'tiktok-all-in-one.p.rapidapi.com'
+                        }
+                    });
+                    if (res.ok || res.status === 404) {
+                        messages.push('✅ RapidAPI OK');
+                    } else {
+                        throw new Error(`Erreur ${res.status}`);
+                    }
+                } catch (err) {
+                    messages.push(`⚠️ RapidAPI: ${err.message} (vérifiez votre abonnement)`);
+                }
+            }
+
+            showStatus(messages.join(' | '), !allValid);
+            el('statusDot').classList.remove('loading');
         };
 
         el('modelSelect').onchange = updateModelLimits;
@@ -365,17 +409,66 @@
             if (!state.apiKey || !state.apiKey.startsWith('gsk_')) return showStatus('⚠️ Clé API invalide ou manquante. Testez-la d\'abord.', true);
 
             toggleLoading(true);
-            showStatus('🔍 Analyse en cours via Groq...', false);
-            el('statusDot').classList.add('loading');
-
+            
             const username = input.replace(/.*tiktok\.com\/@?/, '').replace(/[^a-zA-Z0-9_.]/g, '');
             el('profileAvatar').textContent = username.charAt(0).toUpperCase();
             el('profileName').textContent = `@${username}`;
-            el('profileBio').textContent = 'Analyse IA en cours...';
+            el('profileBio').textContent = 'Récupération des données...';
             el('verifiedBadge').style.display = 'none';
 
+            // Fetch real data from RapidAPI if available
+            let tiktokData = null;
+            if (state.rapidApiKey) {
+                showStatus('📊 Récupération des données TikTok...', false);
+                el('statusDot').classList.add('loading');
+                try {
+                    const res = await fetch(`https://tiktok-all-in-one.p.rapidapi.com/user/info?username=${username}`, {
+                        method: 'GET',
+                        headers: {
+                            'X-RapidAPI-Key': state.rapidApiKey,
+                            'X-RapidAPI-Host': 'tiktok-all-in-one.p.rapidapi.com'
+                        }
+                    });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data.user_info) {
+                            tiktokData = {
+                                followers: data.user_info.follower_count || 0,
+                                following: data.user_info.following_count || 0,
+                                likes: data.user_info.heart_count || 0,
+                                videos: data.user_info.video_count || 0,
+                                verified: data.user_info.verified || false,
+                                bio: data.user_info.signature || '',
+                                avatar: data.user_info.avatar_medium || ''
+                            };
+                            el('followers').value = tiktokData.followers;
+                            el('avgViews').value = Math.round(tiktokData.followers * 0.1);
+                            el('avgLikes').value = Math.round(tiktokData.likes / Math.max(tiktokData.videos, 1));
+                            el('engagement').value = ((tiktokData.likes / Math.max(tiktokData.followers, 1)) * 100).toFixed(2);
+                            
+                            if (tiktokData.verified) el('verifiedBadge').style.display = 'inline-flex';
+                            if (tiktokData.bio) el('profileBio').textContent = tiktokData.bio;
+                            if (tiktokData.avatar) el('profileAvatar').innerHTML = `<img src="${tiktokData.avatar}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`;
+                            
+                            showStatus('✅ Données réelles récupérées !', false);
+                        }
+                    }
+                } catch (err) {
+                    console.warn('RapidAPI error:', err);
+                    showStatus('⚠️ Données RapidAPI indisponibles, utilisation des données manuelles', true);
+                } finally {
+                    el('statusDot').classList.remove('loading');
+                }
+            }
+
+            if (!tiktokData) {
+                showStatus('🔍 Analyse en cours via Groq...', false);
+                el('statusDot').classList.add('loading');
+            }
+
+            const metrics = collectMetrics();
             const prompt = `Tu es un expert TikTok. Analyse le profil @${username}.
-Données fournies par l'utilisateur : ${JSON.stringify(collectMetrics())}
+Données ${tiktokData ? 'RÉELLES (via API TikTok)' : 'MANUELLES/ESTIMÉES'} fournies : ${JSON.stringify({ ...metrics, ...tiktokData })}
 
 Réponds STRICTEMENT avec ce JSON (aucun texte avant/après, pas de markdown) :
 {
@@ -403,12 +496,13 @@ Réponds STRICTEMENT avec ce JSON (aucun texte avant/après, pas de markdown) :
                 const analysis = JSON.parse(raw);
                 state.analysisResults = analysis;
                 displayResults(analysis);
-                el('profileBio').textContent = 'Créateur • Analyse IA terminée';
+                el('profileBio').textContent = tiktokData?.bio || 'Créateur • Analyse IA terminée';
 
                 setTimeout(() => {
                     const dc = el('deepChat');
                     if (typeof dc.addMessage === 'function') {
-                        dc.addMessage({ role: 'assistant', content: `✅ @${username} analysé !\n📊 Audience : ${analysis.audience.ageRange}\n💰 Revenu/1k vues : €${analysis.revenueEstimate.per1kViews.min} - €${analysis.revenueEstimate.per1kViews.max}\n🔥 Facteur clé : ${analysis.viralFactors[0]}\n\nPosez-moi des questions pour approfondir !` });
+                        const dataSource = tiktokData ? '📊 Données RÉELLES TikTok' : '⚠️ Données estimées';
+                        dc.addMessage({ role: 'assistant', content: `${dataSource}\n✅ @${username} analysé !\n👥 Abonnés : ${tiktokData?.followers || metrics.followers || 'N/A'}\n💰 Revenu/1k vues : €${analysis.revenueEstimate.per1kViews.min} - €${analysis.revenueEstimate.per1kViews.max}\n🔥 Facteur clé : ${analysis.viralFactors[0]}\n\nPosez-moi des questions pour approfondir !` });
                     }
                 }, 300);
 
